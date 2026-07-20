@@ -1,0 +1,27 @@
+{
+  "name": "blind-chess",
+  "version": "1.0.0",
+  "description": "LAN terminal chess with normal, blindfold, and fog-of-war modes",
+  "private": true,
+  "bin": {
+    "blind-chess": "dist/cli.js"
+  },
+  "scripts": {
+    "host": "tsx src/cli.ts host",
+    "join": "tsx src/cli.ts join",
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs",
+    "smoketest": "tsx scripts/smoketest.ts"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "ws": "^8.21.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.18.1",
+    "esbuild": "^0.28.1",
+    "tsx": "^4.23.1",
+    "typescript": "^5.6.0"
+  }
+}
