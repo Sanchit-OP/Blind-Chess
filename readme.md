@@ -165,8 +165,15 @@ Say Alice is hosting, and Bob and Priya are joining over the office network.
 - `/spectate` -- give up your seat and watch instead.
 - `/start normal` / `/start blindfold` / `/start fog` -- begin a game once
   both seats are filled.
-- A bare move (`e4`, `Nf3`, `exd5`, `O-O`, `e8=Q`, or plain coordinates like
-  `e2e4`) -- submitted on your turn, whichever notation parses is accepted.
+- A bare move, on your turn. Easiest is plain coordinates -- where the piece
+  is, then where it's going, no symbols needed:
+  - move: `e2e4`
+  - capture: `e4d5`
+  - castle: `e1g1` (kingside) or `e1c1` (queenside)
+  - promote a pawn: `e7e8q`
+
+  Standard chess notation (`e4`, `Nf3`, `exd5`, `O-O`, `e8=Q`) also works if
+  you already know it -- both are accepted, whichever you type is parsed.
 - `/resign`, `/draw` (offer a draw), `/accept` / `/decline` (respond to a
   draw offer).
 - `/rematch` -- after a game ends, clear back to the lobby with both seats
