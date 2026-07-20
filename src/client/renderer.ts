@@ -27,13 +27,16 @@ interface Rgb {
   b: number;
 }
 
-const CELL_WIDTH = 3;
+// Board squares are wider than a single character is tall regardless, so a
+// width bump is essentially free on any terminal (even 80 columns leaves
+// plenty of room). Row count is the scarce resource -- doubling every
+// rank's height only happens in computeLayout() when there's actually
+// enough vertical space left over for the status/log/input chrome below it,
+// so a small terminal window still gets the original, guaranteed-to-fit
+// single-row-per-rank board.
+const CELL_WIDTH = 5;
 const BOARD_X = 4;
 const BOARD_Y = 4;
-const FILES_ROW = BOARD_Y + 8;
-const STATUS_ROW = FILES_ROW + 2;
-const OFFER_ROW = STATUS_ROW + 1;
-const LOG_HEADER_ROW = OFFER_ROW + 2;
 
 const LIGHT_BG: Rgb = { r: 240, g: 217, b: 181 };
 const DARK_BG: Rgb = { r: 181, g: 136, b: 99 };
@@ -51,6 +54,36 @@ const GLYPHS: Record<Color, Record<PieceSymbol, string>> = {
   w: { p: '♙', n: '♘', b: '♗', r: '♖', q: '♕', k: '♔' },
   b: { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' },
 };
+
+interface Layout {
+  cellHeight: number;
+  filesRow: number;
+  statusRow: number;
+  offerRow: number;
+  logHeaderRow: number;
+  messagesRow: number;
+  inputRow: number;
+}
+
+function computeLayout(): Layout {
+  const totalRows = terminalRows();
+  const inputRow = totalRows - 1;
+  const messagesRow = inputRow - 4;
+
+  const build = (cellHeight: number): Layout => {
+    const filesRow = BOARD_Y + 8 * cellHeight;
+    const statusRow = filesRow + 2;
+    const offerRow = statusRow + 1;
+    const logHeaderRow = offerRow + 2;
+    return { cellHeight, filesRow, statusRow, offerRow, logHeaderRow, messagesRow, inputRow };
+  };
+
+  const roomy = build(2);
+  // Only take the taller board if there's still real room for a handful of
+  // move-log lines afterward -- otherwise fall back to the guaranteed-fit
+  // single-row layout rather than let the board crowd out everything below it.
+  return roomy.logHeaderRow + 4 <= messagesRow ? roomy : build(1);
+}
 
 function writeAt(x: number, y: number, text: string, fg?: Rgb, bg?: Rgb): void {
   const bgCode = bg ? `\x1b[48;2;${bg.r};${bg.g};${bg.b}m` : '';
@@ -77,10 +110,16 @@ function roleLabel(role: Role): string {
   return 'Spectator';
 }
 
-function cellText(cell: Cell): string {
-  if (cell.kind === 'piece') return ` ${GLYPHS[cell.color][cell.type]} `;
-  if (cell.kind === 'fog') return ' · ';
-  return '   ';
+function centered(text: string, width: number): string {
+  const pad = Math.max(0, width - text.length);
+  const left = Math.ceil(pad / 2);
+  return ' '.repeat(left) + text + ' '.repeat(pad - left);
+}
+
+function cellGlyph(cell: Cell): string {
+  if (cell.kind === 'piece') return GLYPHS[cell.color][cell.type];
+  if (cell.kind === 'fog') return '·';
+  return '';
 }
 
 function cellFg(cell: Cell): Rgb {
@@ -89,26 +128,37 @@ function cellFg(cell: Cell): Rgb {
   return LABEL_FG;
 }
 
-function drawBoard(board: BoardView, viewerColor: Color | null): void {
+function drawBoard(board: BoardView, viewerColor: Color | null, cellHeight: number): void {
   const flip = viewerColor === 'b';
+  const glyphRow = cellHeight - 1; // piece "sits" on the bottom row of its square
+
   for (let row = 0; row < 8; row++) {
     const displayRow = flip ? 7 - row : row;
     const rank = 8 - displayRow;
-    writeAt(1, BOARD_Y + row, String(rank).padStart(2), LABEL_FG);
-    for (let col = 0; col < 8; col++) {
-      const displayCol = flip ? 7 - col : col;
-      const cell = board[displayRow][displayCol];
-      const isLight = (displayRow + displayCol) % 2 === 0;
-      const bg = cell.kind === 'fog' ? FOG_BG : isLight ? LIGHT_BG : DARK_BG;
-      writeAt(BOARD_X + col * CELL_WIDTH, BOARD_Y + row, cellText(cell), cellFg(cell), bg);
+    const baseY = BOARD_Y + row * cellHeight;
+
+    for (let sub = 0; sub < cellHeight; sub++) {
+      const y = baseY + sub;
+      const onGlyphRow = sub === glyphRow;
+      if (onGlyphRow) writeAt(1, y, String(rank).padStart(2), LABEL_FG);
+
+      for (let col = 0; col < 8; col++) {
+        const displayCol = flip ? 7 - col : col;
+        const cell = board[displayRow][displayCol];
+        const isLight = (displayRow + displayCol) % 2 === 0;
+        const bg = cell.kind === 'fog' ? FOG_BG : isLight ? LIGHT_BG : DARK_BG;
+        const text = onGlyphRow ? centered(cellGlyph(cell), CELL_WIDTH) : ' '.repeat(CELL_WIDTH);
+        writeAt(BOARD_X + col * CELL_WIDTH, y, text, cellFg(cell), bg);
+      }
     }
   }
+
   let fileLabel = '';
   for (let col = 0; col < 8; col++) {
     const displayCol = flip ? 7 - col : col;
-    fileLabel += ` ${'abcdefgh'[displayCol]} `;
+    fileLabel += centered('abcdefgh'[displayCol], CELL_WIDTH);
   }
-  writeAt(BOARD_X, FILES_ROW, fileLabel, LABEL_FG);
+  writeAt(BOARD_X, BOARD_Y + 8 * cellHeight, fileLabel, LABEL_FG);
 }
 
 function drawBlindfoldPanel(): void {
@@ -137,25 +187,23 @@ function isYourTurn(state: ClientState): boolean {
 /** Repaints every row above the input row. Safe to call at any time, even
  * while the user is mid-keystroke on the input line below. */
 export function renderDisplay(state: ClientState): { inputRow: number; messagesRow: number } {
-  const totalRows = terminalRows();
-  const inputRow = totalRows - 1;
-  const messagesRow = inputRow - 4;
+  const layout = computeLayout();
 
-  clearRows(1, messagesRow + 2);
+  clearRows(1, layout.messagesRow + 2);
   writeAt(1, 1, `Blind Chess -- ${state.name} (${roleLabel(state.role)})`, TITLE_FG);
 
   if (state.gameOver) {
-    renderGameOver(state, messagesRow);
+    renderGameOver(state, layout);
   } else if (state.view) {
-    renderInGame(state, messagesRow);
+    renderInGame(state, layout);
   } else {
     renderLobby(state);
   }
 
   const recentMessages = state.messages.slice(-3);
-  recentMessages.forEach((msg, i) => writeAt(1, messagesRow + i, msg.slice(0, 100), MESSAGE_FG));
+  recentMessages.forEach((msg, i) => writeAt(1, layout.messagesRow + i, msg.slice(0, 100), MESSAGE_FG));
 
-  return { inputRow, messagesRow };
+  return { inputRow: layout.inputRow, messagesRow: layout.messagesRow };
 }
 
 /** Writes the prompt label on the input row and returns where terminal-kit's
@@ -189,47 +237,47 @@ function renderLobby(state: ClientState): void {
   instructions.forEach((line, i) => writeAt(1, 9 + i, line, LABEL_FG));
 }
 
-function renderInGame(state: ClientState, messagesRow: number): void {
+function renderInGame(state: ClientState, layout: Layout): void {
   const view = state.view;
   if (!view) return;
   writeAt(1, 2, `Mode: ${view.mode}   You are: ${roleLabel(view.yourRole)}`, LABEL_FG);
 
   if (view.board) {
-    drawBoard(view.board, roleColor(view.yourRole));
+    drawBoard(view.board, roleColor(view.yourRole), layout.cellHeight);
     if (view.mode === 'fog' && view.yourRole !== 'spectator') {
-      writeAt(BOARD_X, FILES_ROW + 1, '· = unknown (could be empty or an enemy piece)', LABEL_FG);
+      writeAt(BOARD_X, layout.filesRow + 1, '· = unknown (could be empty or an enemy piece)', LABEL_FG);
     }
   } else {
     drawBlindfoldPanel();
   }
 
   const turnLine = `Turn: ${view.turn === 'w' ? 'White' : 'Black'}${view.inCheck ? '   ** CHECK **' : ''}`;
-  writeAt(1, STATUS_ROW, turnLine, view.inCheck ? WARN_FG : LABEL_FG);
+  writeAt(1, layout.statusRow, turnLine, view.inCheck ? WARN_FG : LABEL_FG);
 
   if (state.drawOfferFrom) {
-    writeAt(1, OFFER_ROW, `${roleLabel(state.drawOfferFrom)} offered a draw -- /accept or /decline`, WARN_FG);
+    writeAt(1, layout.offerRow, `${roleLabel(state.drawOfferFrom)} offered a draw -- /accept or /decline`, WARN_FG);
   }
 
-  writeAt(1, LOG_HEADER_ROW, 'Moves:', LABEL_FG);
-  const maxLines = Math.max(1, messagesRow - LOG_HEADER_ROW - 2);
+  writeAt(1, layout.logHeaderRow, 'Moves:', LABEL_FG);
+  const maxLines = Math.max(1, layout.messagesRow - layout.logHeaderRow - 2);
   const pairs = formatHistoryPairs(view.history);
   const shown = pairs.slice(-maxLines);
   const lines = pairs.length > shown.length ? ['(earlier moves omitted)', ...shown.slice(1)] : shown;
-  lines.forEach((line, i) => writeAt(1, LOG_HEADER_ROW + 1 + i, line, LABEL_FG));
+  lines.forEach((line, i) => writeAt(1, layout.logHeaderRow + 1 + i, line, LABEL_FG));
 }
 
-function renderGameOver(state: ClientState, messagesRow: number): void {
+function renderGameOver(state: ClientState, layout: Layout): void {
   const go = state.gameOver;
   if (!go) return;
-  drawBoard(go.finalBoard, null);
+  drawBoard(go.finalBoard, null, layout.cellHeight);
   const resultText = go.result === 'draw' ? 'Draw' : `${go.result === 'white' ? 'White' : 'Black'} wins`;
-  writeAt(1, STATUS_ROW, `GAME OVER -- ${resultText} (${go.reason})`, TITLE_FG);
+  writeAt(1, layout.statusRow, `GAME OVER -- ${resultText} (${go.reason})`, TITLE_FG);
 
   if (state.view) {
-    writeAt(1, LOG_HEADER_ROW, 'Moves:', LABEL_FG);
-    const maxLines = Math.max(1, messagesRow - LOG_HEADER_ROW - 2);
+    writeAt(1, layout.logHeaderRow, 'Moves:', LABEL_FG);
+    const maxLines = Math.max(1, layout.messagesRow - layout.logHeaderRow - 2);
     const pairs = formatHistoryPairs(state.view.history);
     const shown = pairs.slice(-maxLines);
-    shown.forEach((line, i) => writeAt(1, LOG_HEADER_ROW + 1 + i, line, LABEL_FG));
+    shown.forEach((line, i) => writeAt(1, layout.logHeaderRow + 1 + i, line, LABEL_FG));
   }
 }
