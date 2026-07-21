@@ -69,6 +69,7 @@ export type ParsedInput =
   | { kind: 'message'; message: ClientMessage }
   | { kind: 'help' }
   | { kind: 'quit' }
+  | { kind: 'setBoardVisible'; visible: boolean }
   | { kind: 'unknown'; raw: string }
   | { kind: 'empty' };
 
@@ -107,6 +108,10 @@ export function parseInput(raw: string): ParsedInput {
       return { kind: 'message', message: { type: 'respondDraw', accept: false } };
     case 'rematch':
       return { kind: 'message', message: { type: 'rematch' } };
+    case 'on':
+      return { kind: 'setBoardVisible', visible: true };
+    case 'off':
+      return { kind: 'setBoardVisible', visible: false };
     case 'help':
       return { kind: 'help' };
     case 'quit':

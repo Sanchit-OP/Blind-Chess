@@ -63,8 +63,10 @@ export async function runClient(url: string, name: string): Promise<void> {
     } else if (parsed.kind === 'help') {
       pushMessage(
         state,
-        'Commands: /sit white|black, /spectate, /start normal|blindfold|fog, /resign, /draw, /accept, /decline, /rematch, /quit.'
+        'Commands: /sit white|black, /spectate, /start normal|blindfold|fog, /resign, /draw, /accept, /decline, /rematch, /on, /off, /quit.'
       );
+    } else if (parsed.kind === 'setBoardVisible') {
+      setBoardVisible(state, parsed.visible);
     } else if (parsed.kind === 'unknown') {
       pushMessage(state, `Unknown command: ${parsed.raw}`);
     } else if (parsed.kind === 'quit') {
@@ -85,6 +87,7 @@ function applyServerMessage(state: ClientState, msg: ServerMessage): void {
     case 'gameStarted':
       state.gameOver = null;
       state.drawOfferFrom = null;
+      state.boardHidden = false; // each new game starts with your own board showing by default
       pushMessage(state, `Game started: ${msg.mode} mode.`);
       break;
     case 'view':
@@ -119,4 +122,18 @@ function applyServerMessage(state: ClientState, msg: ServerMessage): void {
 
 function describeResult(result: GameResult): string {
   return result === 'draw' ? 'Draw' : `${result === 'white' ? 'White' : 'Black'} wins`;
+}
+
+function setBoardVisible(state: ClientState, visible: boolean): void {
+  if (!state.view) {
+    pushMessage(state, 'No game in progress.');
+  } else if (!state.view.board) {
+    pushMessage(state, "This game is blindfold -- there's no board to show or hide.");
+  } else if (visible) {
+    state.boardHidden = false;
+    pushMessage(state, 'Board shown.');
+  } else {
+    state.boardHidden = true;
+    pushMessage(state, 'Board hidden. Type /on to show it again.');
+  }
 }

@@ -176,6 +176,12 @@ Say Alice is hosting, and Bob and Priya are joining over the office network.
   you already know it -- both are accepted, whichever you type is parsed.
 - `/resign`, `/draw` (offer a draw), `/accept` / `/decline` (respond to a
   draw offer).
+- `/off` / `/on` -- hide or bring back the board on *your own* screen,
+  any time during normal or fog mode. This is purely personal: the server
+  doesn't change what it sends you, it's just whether you choose to look at
+  it -- handy if you want to challenge yourself with a self-imposed
+  blindfold in a normal game, or stop peeking at your fog view for a bit.
+  Doesn't apply in blindfold mode, since there's already no board to toggle.
 - `/rematch` -- after a game ends, clear back to the lobby with both seats
   still held.
 - `/help`, `/quit`.

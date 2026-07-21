@@ -8,6 +8,10 @@ export interface ClientState {
   gameOver: { result: GameResult; reason: GameOverReason; finalBoard: BoardView } | null;
   drawOfferFrom: Role | null;
   messages: string[];
+  // Purely local to this client -- the server always sends the board data a
+  // role/mode entitles it to; this just controls whether *this* screen
+  // chooses to render it. /off and /on toggle it; it never leaves this process.
+  boardHidden: boolean;
 }
 
 export function createInitialState(name: string): ClientState {
@@ -19,6 +23,7 @@ export function createInitialState(name: string): ClientState {
     gameOver: null,
     drawOfferFrom: null,
     messages: [],
+    boardHidden: false,
   };
 }
 

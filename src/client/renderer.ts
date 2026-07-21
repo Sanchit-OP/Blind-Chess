@@ -167,6 +167,12 @@ function drawBlindfoldPanel(): void {
   writeAt(BOARD_X, BOARD_Y + 4, 'Track the position yourself from the move log below.', LABEL_FG);
 }
 
+function drawHiddenPanel(): void {
+  writeAt(BOARD_X, BOARD_Y + 1, 'BOARD HIDDEN', TITLE_FG);
+  writeAt(BOARD_X, BOARD_Y + 3, "You've turned your own board off.", LABEL_FG);
+  writeAt(BOARD_X, BOARD_Y + 4, 'Type /on to show it again.', LABEL_FG);
+}
+
 function formatHistoryPairs(history: string[]): string[] {
   const pairs: string[] = [];
   for (let i = 0; i < history.length; i += 2) {
@@ -242,11 +248,13 @@ function renderInGame(state: ClientState, layout: Layout): void {
   if (!view) return;
   writeAt(1, 2, `Mode: ${view.mode}   You are: ${roleLabel(view.yourRole)}`, LABEL_FG);
 
-  if (view.board) {
+  if (view.board && !state.boardHidden) {
     drawBoard(view.board, roleColor(view.yourRole), layout.cellHeight);
     if (view.mode === 'fog' && view.yourRole !== 'spectator') {
       writeAt(BOARD_X, layout.filesRow + 1, '· = unknown (could be empty or an enemy piece)', LABEL_FG);
     }
+  } else if (view.board) {
+    drawHiddenPanel();
   } else {
     drawBlindfoldPanel();
   }
