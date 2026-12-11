@@ -150,7 +150,7 @@ console.log('Illegal move + turn enforcement');
 
   black.simulate({ type: 'move', text: 'e5' }); // black moving on white's turn
   const turnError = latestOfType(black, 'error');
-  check(!!turnError && /not your move/i.test(turnError.message), 'moving out of turn is rejected with a clear error');
+  check(!!turnError && /not your turn/i.test(turnError.message), 'moving out of turn is rejected with a clear error');
 
   white.simulate({ type: 'move', text: 'e5' }); // pawn cannot jump three ranks from e2
   const illegal = latestOfType(white, 'illegalMove');

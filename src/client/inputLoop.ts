@@ -85,7 +85,9 @@ export function parseInput(raw: string): ParsedInput {
   const [cmd, ...rest] = line.slice(1).split(/\s+/);
   switch (cmd.toLowerCase()) {
     case 'sit': {
-      const role = rest[0]?.toLowerCase();
+      const arg = rest[0]?.toLowerCase();
+      // Short aliases (w / b) keep the lobby text discreet; the long forms still work.
+      const role = arg === 'w' ? 'white' : arg === 'b' ? 'black' : arg;
       if (role === 'white' || role === 'black') return { kind: 'message', message: { type: 'sit', role } };
       return { kind: 'unknown', raw: line };
     }
@@ -99,8 +101,10 @@ export function parseInput(raw: string): ParsedInput {
       return { kind: 'unknown', raw: line };
     }
     case 'resign':
+    case 'forfeit':
       return { kind: 'message', message: { type: 'resign' } };
     case 'draw':
+    case 'tie':
       return { kind: 'message', message: { type: 'offerDraw' } };
     case 'accept':
       return { kind: 'message', message: { type: 'respondDraw', accept: true } };

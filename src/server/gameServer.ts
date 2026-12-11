@@ -76,14 +76,14 @@ export class GameServer {
     }
     const seat = this.seats[role];
     if (seat.connectionId && seat.connectionId !== id) {
-      this.sendError(id, `${role} is already taken.`);
+      this.sendError(id, `${role === 'white' ? 'W' : 'B'} is already taken.`);
       return;
     }
     this.vacateSeat(id);
     seat.connectionId = id;
     seat.name = client.name;
     client.role = role;
-    this.broadcastInfo(`${client.name} sat down as ${role}.`);
+    this.broadcastInfo(`${client.name} sat down as ${role === 'white' ? 'W' : 'B'}.`);
     this.broadcastLobby();
   }
 
@@ -91,7 +91,7 @@ export class GameServer {
     const client = this.clients.get(id);
     if (!client) return;
     if (this.phase === 'in-game' && client.role !== 'spectator') {
-      this.sendError(id, 'You cannot leave your seat mid-game -- /resign if you want to stop.');
+      this.sendError(id, 'You cannot leave your seat mid-game -- /forfeit if you want to stop.');
       return;
     }
     this.vacateSeat(id);
@@ -112,7 +112,7 @@ export class GameServer {
       return;
     }
     if (!this.seats.white.connectionId || !this.seats.black.connectionId) {
-      this.sendError(id, 'Need both a white and a black player seated to start.');
+      this.sendError(id, 'Need both W and B seated to start.');
       return;
     }
     this.mode = mode;
@@ -136,7 +136,7 @@ export class GameServer {
       return;
     }
     if (chess.turn() !== color) {
-      this.sendError(id, "It's not your move.");
+      this.sendError(id, "It's not your turn.");
       return;
     }
     try {
@@ -147,7 +147,7 @@ export class GameServer {
       // player information about the position beyond what they're supposed
       // to know. Real blindfold chess arbiters do the same -- "illegal,
       // try again" and nothing more.
-      this.send(id, { type: 'illegalMove', text, reason: 'Not a legal move in the current position.' });
+      this.send(id, { type: 'illegalMove', text, reason: 'Not allowed right now.' });
       return;
     }
     this.drawOffer = null;
@@ -160,7 +160,7 @@ export class GameServer {
     if (!client || this.phase !== 'in-game') return;
     const color = roleColor(client.role);
     if (!color) {
-      this.sendError(id, 'Only a seated player can resign.');
+      this.sendError(id, 'Only a seated player can forfeit.');
       return;
     }
     this.endGame(color === 'w' ? 'black' : 'white', 'resignation');
@@ -170,7 +170,7 @@ export class GameServer {
     const client = this.clients.get(id);
     if (!client || this.phase !== 'in-game') return;
     if (client.role !== 'white' && client.role !== 'black') {
-      this.sendError(id, 'Only a seated player can offer a draw.');
+      this.sendError(id, 'Only a seated player can propose a tie.');
       return;
     }
     this.drawOffer = { by: client.role };
@@ -185,7 +185,7 @@ export class GameServer {
     if (accept) {
       this.endGame('draw', 'draw-agreement');
     } else {
-      this.broadcastInfo(`${client.name} declined the draw offer.`);
+      this.broadcastInfo(`${client.name} declined the tie.`);
       this.drawOffer = null;
     }
   }
@@ -201,7 +201,7 @@ export class GameServer {
     this.mode = null;
     this.chess = null;
     this.drawOffer = null;
-    this.broadcastInfo(`${client.name} reset the table -- /sit white or /sit black, then /start.`);
+    this.broadcastInfo(`${client.name} reset the table -- /sit w or /sit b, then /start.`);
     this.broadcastAll({ type: 'returnedToLobby' });
     this.broadcastLobby();
   }

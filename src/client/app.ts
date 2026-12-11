@@ -1,4 +1,5 @@
-import type { GameResult, ServerMessage } from '../protocol';
+import type { ServerMessage } from '../protocol';
+import { reasonLabel, resultLabel, sideLabel } from './labels';
 import { connectToServer } from './connection';
 import { onSigint, parseInput, promptLine, shutdownPrompt } from './inputLoop';
 import { renderDisplay, renderPrompt } from './renderer';
@@ -63,7 +64,7 @@ export async function runClient(url: string, name: string): Promise<void> {
     } else if (parsed.kind === 'help') {
       pushMessage(
         state,
-        'Commands: /sit white|black, /spectate, /start normal|blindfold|fog, /resign, /draw, /accept, /decline, /rematch, /on, /off, /quit.'
+        'Commands: /sit w|b, /spectate, /start normal|blindfold|fog, /forfeit, /tie, /accept, /decline, /rematch, /on, /off, /quit.'
       );
     } else if (parsed.kind === 'setBoardVisible') {
       setBoardVisible(state, parsed.visible);
@@ -95,19 +96,19 @@ function applyServerMessage(state: ClientState, msg: ServerMessage): void {
       state.role = msg.view.yourRole;
       break;
     case 'illegalMove':
-      pushMessage(state, `Illegal move "${msg.text}": ${msg.reason}`);
+      pushMessage(state, `Rejected "${msg.text}": ${msg.reason}`);
       break;
     case 'gameOver':
       state.gameOver = { result: msg.result, reason: msg.reason, finalBoard: msg.finalBoard };
       state.drawOfferFrom = null;
-      pushMessage(state, `Game over: ${describeResult(msg.result)} (${msg.reason}).`);
+      pushMessage(state, `Done: ${resultLabel(msg.result)} (${reasonLabel(msg.reason)}).`);
       break;
     case 'info':
       pushMessage(state, msg.text);
       break;
     case 'drawOffered':
       state.drawOfferFrom = msg.by;
-      pushMessage(state, `${msg.by} offered a draw. Type /accept or /decline.`);
+      pushMessage(state, `${sideLabel(msg.by)} proposes a tie. Type /accept or /decline.`);
       break;
     case 'returnedToLobby':
       state.view = null;
@@ -120,20 +121,16 @@ function applyServerMessage(state: ClientState, msg: ServerMessage): void {
   }
 }
 
-function describeResult(result: GameResult): string {
-  return result === 'draw' ? 'Draw' : `${result === 'white' ? 'White' : 'Black'} wins`;
-}
-
 function setBoardVisible(state: ClientState, visible: boolean): void {
   if (!state.view) {
     pushMessage(state, 'No game in progress.');
   } else if (!state.view.board) {
-    pushMessage(state, "This game is blindfold -- there's no board to show or hide.");
+    pushMessage(state, "There's no grid to show or hide in this mode.");
   } else if (visible) {
     state.boardHidden = false;
-    pushMessage(state, 'Board shown.');
+    pushMessage(state, 'Grid shown.');
   } else {
     state.boardHidden = true;
-    pushMessage(state, 'Board hidden. Type /on to show it again.');
+    pushMessage(state, 'Grid hidden. Type /on to show it again.');
   }
 }
